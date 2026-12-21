@@ -1,0 +1,1070 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Lagos Life — 3D Open World</title>
+<style>
+:root{--gold:#e7b85b;--panel:rgba(9,14,19,.88);--line:rgba(255,255,255,.15)}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101820;color:#fff;font-family:Arial,Helvetica,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none}
+#game{position:fixed;inset:0}canvas{display:block}
+#hud{position:fixed;inset:0;pointer-events:none}
+.panel{background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(10px);border-radius:12px;box-shadow:0 8px 30px #0005}
+#brand{position:absolute;top:16px;left:16px;padding:12px 16px}
+#brand strong{display:block;color:var(--gold);letter-spacing:2px;font-size:18px}
+#brand small{color:#cbd5df}
+#minimapWrap{position:absolute;top:102px;left:16px;padding:6px;width:154px;height:154px;border-radius:50%;overflow:hidden}
+#minimap{width:100%;height:100%;border-radius:50%;display:block;background:#13202a}
+#stats{position:absolute;top:16px;right:16px;padding:12px 15px;min-width:215px;text-align:right}
+#stats b{color:var(--gold)}#stats div{margin:3px 0;font-size:12px}
+.bars{margin-top:6px;display:grid;gap:4px}
+.barRow{display:flex;align-items:center;gap:6px;font-size:10.5px;color:#dbe4ec}
+.barTrack{flex:1;height:6px;background:#1e2a35;border-radius:999px;overflow:hidden}
+.barFill{height:100%;border-radius:999px;transition:width .2s}
+#prompt{position:absolute;left:50%;bottom:146px;transform:translateX(-50%);padding:10px 16px;display:none;font-weight:bold;font-size:13px;white-space:nowrap}
+#crosshair{position:absolute;left:50%;top:50%;width:6px;height:6px;border:1px solid #fff;border-radius:50%;transform:translate(-50%,-50%);opacity:.7}
+#phone{position:absolute;right:22px;top:185px;width:304px;max-height:64vh;overflow:auto;padding:16px;display:none;pointer-events:auto}
+#phone h2{margin:0 0 4px;color:var(--gold);font-size:20px}
+#phone .sub{font-size:11px;color:#aeb8c2;margin-bottom:12px}
+.apps{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.app{background:#202b35;border:1px solid #394653;border-radius:9px;padding:10px 8px;text-align:center;font-size:12px;cursor:pointer}
+.app:hover{background:#344657}
+#phoneMessage{font-size:11.5px;color:#d4dce4;margin-top:12px;min-height:42px;line-height:1.45}
+#phoneActions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#phoneActions button{padding:7px 10px;font-size:11px}
+#designer{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);padding:10px 14px;display:none;pointer-events:auto;gap:6px;flex-wrap:wrap;align-items:center;justify-content:center;max-width:94vw}
+#designer.active{display:flex}
+#designer button{padding:8px 11px;font-size:11.5px}
+#designer .tag{font-size:11.5px;color:var(--gold);font-weight:bold;padding:0 4px}
+#toast{position:absolute;left:50%;top:18%;transform:translateX(-50%);padding:10px 18px;display:none;max-width:90vw;text-align:center;font-size:13px;z-index:4}
+#start{position:fixed;inset:0;background:linear-gradient(120deg,#07131cdd,#0a1724ee);display:flex;align-items:center;justify-content:center;z-index:5;padding:20px}
+#start.hidden{display:none!important;pointer-events:none!important}
+#start .card{max-width:560px;padding:28px;text-align:center}
+#start h1{font-size:clamp(30px,6vw,54px);margin:0;color:var(--gold);letter-spacing:3px}
+#start p{color:#d0d9e1;line-height:1.6}
+button{border:0;border-radius:8px;padding:12px 18px;background:var(--gold);color:#17130b;font-weight:bold;cursor:pointer;touch-action:manipulation}
+button:hover{filter:brightness(1.08)}
+#joyZone{position:absolute;left:22px;bottom:22px;width:132px;height:132px;border-radius:50%;background:rgba(9,14,19,.74);border:1.5px solid rgba(231,184,91,.55);display:none;pointer-events:auto;touch-action:none}
+#joyKnob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(231,184,91,.95);box-shadow:0 4px 14px #0008;pointer-events:none;will-change:transform}
+#mobile{position:absolute;bottom:22px;right:18px;display:none;pointer-events:auto;flex-direction:column;align-items:flex-end;gap:8px;max-width:236px}
+.mobile-row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+#mobile button{padding:11px 13px;font-size:11.5px;background:#101a24e8;color:#fff;border:1px solid #ffffff36;border-radius:10px}
+#mobile button.active{background:var(--gold);color:#17130b;border-color:var(--gold)}
+@media (hover:none),(pointer:coarse),(max-width:1024px){
+  #joyZone{display:block}
+  #mobile{display:flex}
+}
+@media(max-width:700px){#stats{font-size:11px;min-width:168px}#minimapWrap{width:116px;height:116px;top:96px}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="hud">
+  <div id="brand" class="panel"><strong>LAGOS LIFE</strong><small>Open-world Lagos simulator</small></div>
+  <div id="minimapWrap" class="panel"><canvas id="minimap" width="142" height="142"></canvas></div>
+  <div id="stats" class="panel">
+    <div>District: <b id="district">Lekki</b></div>
+    <div>Cash: <b id="cash">₦2,500,000</b></div>
+    <div>Bank: <b id="bank">₦5,000,000</b></div>
+    <div>Time: <b id="clock">08:00</b> • <b id="weather">Clear</b></div>
+    <div>Mode: <b id="mode">On foot</b></div>
+    <div id="gigHud" style="color:#4ee39c;font-size:11px;display:none"></div>
+    <div class="bars">
+      <div class="barRow"><span>⚡</span><div class="barTrack"><div id="barEnergy" class="barFill" style="width:100%;background:#4ee39c"></div></div></div>
+      <div class="barRow"><span>🍲</span><div class="barTrack"><div id="barHunger" class="barFill" style="width:100%;background:#e7b85b"></div></div></div>
+      <div class="barRow"><span>🧼</span><div class="barTrack"><div id="barHygiene" class="barFill" style="width:100%;background:#38bdf8"></div></div></div>
+    </div>
+  </div>
+  <div id="crosshair"></div>
+  <div id="prompt" class="panel"></div>
+  <div id="toast" class="panel"></div>
+  <div id="designer" class="panel">
+    <span class="tag" id="designLabel">Interior Designer</span>
+    <button id="dPrev" type="button">◀ Item</button>
+    <button id="dMoveL" type="button">←</button>
+    <button id="dMoveR" type="button">→</button>
+    <button id="dMoveF" type="button">↑</button>
+    <button id="dMoveB" type="button">↓</button>
+    <button id="dRot" type="button">↻ Rotate</button>
+    <button id="dBuy" type="button">+ Buy/Place</button>
+    <button id="dRemove" type="button">Remove</button>
+    <button id="dSave" type="button">Save</button>
+    <button id="dExit" type="button">Done</button>
+  </div>
+  <div id="phone" class="panel">
+    <h2>SETEMI'S PHONE</h2><div class="sub">LAGOS LIFE MOBILE • 4G</div>
+    <div class="apps">
+      <div class="app" data-app="Jobs">🚕<br>Danfo Gig</div>
+      <div class="app" data-app="Banking">🏦<br>Banking</div>
+      <div class="app" data-app="Bag">🎒<br>Inventory</div>
+      <div class="app" data-app="Garage">🚘<br>Garage</div>
+      <div class="app" data-app="Properties">🏰<br>Mansion</div>
+      <div class="app" data-app="Maps">🗺️<br>Maps</div>
+      <div class="app" data-app="Shopping">🛋️<br>Furniture</div>
+      <div class="app" data-app="Settings">⚙️<br>Save/Sys</div>
+    </div>
+    <div id="phoneMessage">Tap an app to open it. Press P to close.</div>
+    <div id="phoneActions"></div>
+  </div>
+  <div id="joyZone"><div id="joyKnob"></div></div>
+  <div id="mobile">
+    <div class="mobile-row">
+      <button id="mobileHorn" type="button" style="display:none">HORN</button>
+      <button id="mobileSprint" type="button" style="display:none">SPRINT</button>
+      <button id="mobileDesign" type="button" style="display:none">DESIGN</button>
+    </div>
+    <div class="mobile-row">
+      <button id="mobileInteract" type="button" style="display:none">OPEN DOOR</button>
+      <button id="mobilePhone" type="button">PHONE</button>
+    </div>
+  </div>
+</div>
+<div id="start">
+  <div class="card panel">
+    <h1>LAGOS LIFE</h1>
+    <p>3D open-world Lagos simulator with Needs (Energy, Hunger, Hygiene), Danfo passenger gigs, Web Audio SFX, headlights, interior camera clamping, saved mansion layouts, and responsive mobile controls.</p>
+    <button id="play" type="button">ENTER LAGOS</button>
+  </div>
+</div>
+<script>
+(() => {
+  const start = document.getElementById('start'), play = document.getElementById('play'), toast = document.getElementById('toast');
+  if (!start || !play) return;
+  let lockBlocked = false;
+  document.addEventListener('pointerlockerror', () => { lockBlocked = true; });
+  function dismissStart(e) {
+    if (e) { e.preventDefault(); e.stopPropagation(); }
+    start.classList.add('hidden'); start.style.display = 'none'; start.style.pointerEvents = 'none';
+    window.__lagosStarted = true; window.dispatchEvent(new Event('lagos:enter'));
+    if (!lockBlocked) { try { const c = document.querySelector('#game canvas'); const r = c && c.requestPointerLock && c.requestPointerLock(); if (r && typeof r.catch === 'function') r.catch(() => {}); } catch (_) {} }
+    if (toast) { toast.textContent = 'WASD/Joystick to move • E to interact • P for Phone • H for Horn'; toast.style.display = 'block'; clearTimeout(dismissStart._t); dismissStart._t = setTimeout(() => { toast.style.display = 'none'; }, 2800); }
+  }
+  play.addEventListener('click', dismissStart, { capture: true });
+  play.addEventListener('pointerup', dismissStart, { capture: true });
+})();
+</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+
+// Web Audio SFX (zero external assets)
+let audioCtx = null;
+function ensureAudio() {
+  if (!audioCtx) { const Ctx = window.AudioContext || window.webkitAudioContext; if (Ctx) audioCtx = new Ctx(); }
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+}
+function playTone(freq, dur = 0.12, type = 'sine', vol = 0.08, slideTo = null) {
+  ensureAudio(); if (!audioCtx) return;
+  const now = audioCtx.currentTime, osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+  osc.type = type; osc.frequency.setValueAtTime(freq, now);
+  if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + dur);
+  gain.gain.setValueAtTime(vol, now); gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+  osc.connect(gain); gain.connect(audioCtx.destination); osc.start(now); osc.stop(now + dur);
+}
+const sfx = {
+  door: () => playTone(190, 0.14, 'triangle', 0.1, 110),
+  cash: () => { playTone(660, 0.08, 'sine', 0.08); setTimeout(() => playTone(990, 0.14, 'sine', 0.08), 75); },
+  horn: () => { playTone(370, 0.24, 'sawtooth', 0.06); playTone(466, 0.24, 'sawtooth', 0.05); },
+  error: () => playTone(150, 0.18, 'square', 0.05, 95)
+};
+
+const root = document.getElementById('game');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87b9d6);
+scene.fog = new THREE.Fog(0x87b9d6, 95, 390);
+const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 700);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.14;
+root.appendChild(renderer.domElement);
+
+const hemi = new THREE.HemisphereLight(0xcce8ff, 0x65513a, 2.05); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffedc7, 2.65);
+sun.position.set(-70, 110, 55); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -140; sun.shadow.camera.right = 140; sun.shadow.camera.top = 140; sun.shadow.camera.bottom = -140;
+scene.add(sun);
+
+const mats = {
+  road: new THREE.MeshStandardMaterial({ color: 0x2f3337, roughness: 0.92 }),
+  track: new THREE.MeshStandardMaterial({ color: 0x23272b, roughness: 0.96 }),
+  sidewalk: new THREE.MeshStandardMaterial({ color: 0x9a9990, roughness: 1 }),
+  line: new THREE.MeshStandardMaterial({ color: 0xe8e0c8 }),
+  goldLine: new THREE.MeshStandardMaterial({ color: 0xe7b85b }),
+  grass: new THREE.MeshStandardMaterial({ color: 0x477447, roughness: 1 }),
+  trunk: new THREE.MeshStandardMaterial({ color: 0x60432b }),
+  leaf: new THREE.MeshStandardMaterial({ color: 0x287044, roughness: 1 }),
+  glass: new THREE.MeshStandardMaterial({ color: 0x77a9bb, metalness: 0.45, roughness: 0.2 }),
+  litWindow: new THREE.MeshStandardMaterial({ color: 0xffe49c, emissive: 0xffb84d, emissiveIntensity: 0.1, roughness: 0.3 })
+};
+const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+function box(parent, x, y, z, w, h, d, mat, shadow = true) {
+  const m = new THREE.Mesh(boxGeo, mat);
+  m.position.set(x, y + h / 2, z); m.scale.set(w, h, d);
+  m.castShadow = shadow; m.receiveShadow = true; parent.add(m); return m;
+}
+function matColor(c, rough = 0.85, metal = 0) { return new THREE.MeshStandardMaterial({ color: c, roughness: rough, metalness: metal }); }
+function rand(a, b) { return a + Math.random() * (b - a); }
+function choose(a) { return a[Math.floor(Math.random() * a.length)]; }
+
+function makeFabricTexture(baseHex, accentHex, pattern = 'stripe') {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 128; const ctx = c.getContext('2d');
+  ctx.fillStyle = '#' + baseHex.toString(16).padStart(6, '0'); ctx.fillRect(0, 0, 128, 128);
+  ctx.fillStyle = '#' + accentHex.toString(16).padStart(6, '0');
+  if (pattern === 'stripe') for (let x = 0; x < 128; x += 16) ctx.fillRect(x, 0, 6, 128);
+  else { ctx.lineWidth = 4; ctx.strokeStyle = ctx.fillStyle; for (let y = -64; y < 192; y += 32) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(64, y + 32); ctx.lineTo(128, y); ctx.stroke(); } }
+  const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(2, 2); return tex;
+}
+
+const colliders = [];
+function addCollider(x, z, w, d) { colliders.push({ x, z, hw: w / 2, hd: d / 2 }); }
+const mansionWallColliders = [
+  { x: 34.2, z: 33, hw: 0.45, hd: 8.2 }, { x: 53.8, z: 33, hw: 0.45, hd: 8.2 },
+  { x: 44, z: 25.2, hw: 10.2, hd: 0.45 }, { x: 38.2, z: 40.8, hw: 4.4, hd: 0.45 }, { x: 49.8, z: 40.8, hw: 4.4, hd: 0.45 }
+];
+const mansionDoorCollider = { x: 44, z: 40.8, hw: 1.65, hd: 0.45 };
+let doorOpen = false;
+function resolveCollisions(pos, radius = 0.65) {
+  const active = doorOpen ? [...colliders, ...mansionWallColliders] : [...colliders, ...mansionWallColliders, mansionDoorCollider];
+  for (const c of active) {
+    const dx = pos.x - c.x, dz = pos.z - c.z;
+    const ox = (c.hw + radius) - Math.abs(dx), oz = (c.hd + radius) - Math.abs(dz);
+    if (ox > 0 && oz > 0) { if (ox < oz) pos.x += dx >= 0 ? ox : -ox; else pos.z += dz >= 0 ? oz : -oz; }
+  }
+}
+
+box(scene, 0, -0.7, 0, 680, 1, 680, mats.grass, false);
+function road(x, z, w, d) {
+  box(scene, x, 0.015, z, w, 0.08, d, mats.road, false);
+  if (w > d) { box(scene, x, 0.06, z, w, 0.02, 0.25, mats.goldLine, false); for (let px = x - w / 2 + 5; px < x + w / 2 - 4; px += 12) { box(scene, px, 0.07, z - d * 0.25, 5, 0.018, 0.14, mats.line, false); box(scene, px, 0.07, z + d * 0.25, 5, 0.018, 0.14, mats.line, false); } }
+  else { box(scene, x, 0.06, z, 0.25, 0.02, d, mats.goldLine, false); for (let pz = z - d / 2 + 5; pz < z + d / 2 - 4; pz += 12) { box(scene, x - w * 0.25, 0.07, pz, 0.14, 0.018, 5, mats.line, false); box(scene, x + w * 0.25, 0.07, pz, 0.14, 0.018, 5, mats.line, false); } }
+}
+road(0, 0, 680, 20); road(0, 0, 20, 680);
+for (let i = -2; i <= 2; i++) { road(i * 90, 0, 12, 680); road(0, i * 90, 680, 12); }
+for (const t of [{ x: 0, z: -220, w: 460, d: 16 }, { x: 0, z: 220, w: 460, d: 16 }, { x: -220, z: 0, w: 16, d: 456 }, { x: 220, z: 0, w: 16, d: 456 }]) box(scene, t.x, 0.025, t.z, t.w, 0.09, t.d, mats.track, false);
+for (let i = -2; i <= 2; i++) { const p = i * 90; box(scene, p + 9.5, 0.09, 0, 1.2, 0.18, 680, mats.sidewalk, false); box(scene, p - 9.5, 0.09, 0, 1.2, 0.18, 680, mats.sidewalk, false); box(scene, 0, 0.09, p + 9.5, 680, 0.18, 1.2, mats.sidewalk, false); box(scene, 0, 0.09, p - 9.5, 680, 0.18, 1.2, mats.sidewalk, false); }
+
+const benches = [];
+function makeBench(x, z, rotY = 0) {
+  const g = new THREE.Group(); g.position.set(x, 0.08, z); g.rotation.y = rotY; scene.add(g);
+  const wood = matColor(0x6d492c, 0.78), iron = matColor(0x22272c, 0.5, 0.6);
+  box(g, 0, 0.44, 0, 2.2, 0.1, 0.62, wood);
+  box(g, 0, 0.82, -0.26, 2.2, 0.46, 0.1, wood);
+  for (const lx of [-0.92, 0.92]) { box(g, lx, 0, 0, 0.12, 0.46, 0.62, iron, false); box(g, lx, 0.44, -0.26, 0.12, 0.56, 0.12, iron, false); }
+  benches.push({ group: g, seatY: 0.58 });
+}
+for (const [bx, bz, ry] of [[24, 13.5, 0], [-24, 13.5, 0], [56, 13.5, 0], [13.5, -24, Math.PI / 2], [-13.5, 48, -Math.PI / 2]]) makeBench(bx, bz, ry);
+
+// MANSION + subtle room rugs
+const mansion = new THREE.Group(); mansion.position.set(44, 0, 34); scene.add(mansion);
+box(mansion, 0, 0.04, 0, 28, 0.16, 24, matColor(0xc8c0b2, 0.85), false);
+box(mansion, 0, 0.08, -1, 20, 0.2, 16, matColor(0xe6dfd3, 0.7), false);
+box(mansion, -4.8, 0.19, -3.5, 8.2, 0.03, 7.2, matColor(0x3b5972, 0.95), false);
+box(mansion, 5.2, 0.19, -4.5, 7.2, 0.03, 6.2, matColor(0x6b4e38, 0.95), false);
+box(mansion, 5.2, 0.19, 2.8, 7.2, 0.03, 5.4, matColor(0x528294, 0.95), false);
+box(mansion, -9.8, 0, -1, 0.5, 5.8, 16, matColor(0xf0e9dc));
+box(mansion, 9.8, 0, -1, 0.5, 5.8, 16, matColor(0xf0e9dc));
+box(mansion, 0, 0, -8.8, 20, 5.8, 0.5, matColor(0xf0e9dc));
+box(mansion, -5.8, 0, 6.8, 8.6, 5.8, 0.5, matColor(0xf0e9dc));
+box(mansion, 5.8, 0, 6.8, 8.6, 5.8, 0.5, matColor(0xf0e9dc));
+for (const px of [-3.2, 3.2]) box(mansion, px, 0, 7.6, 0.75, 5.8, 0.75, matColor(0xf7f2e7));
+box(mansion, 0, 5.8, 7.3, 10.5, 0.35, 1.4, matColor(0xe7b85b, 0.35, 0.7));
+box(mansion, 12.2, 0.07, 4, 3.2, 0.14, 9.5, matColor(0x2d7d9a, 0.2, 0.4), false);
+const mansionRoof = box(mansion, 0, 5.8, -1, 21.4, 0.45, 17.4, matColor(0x2a3742), false);
+
+const doorPivot = new THREE.Group(); doorPivot.position.set(-1.5, 0, 6.8); mansion.add(doorPivot);
+const doorMesh = new THREE.Mesh(boxGeo, matColor(0x4b2f1f, 0.6));
+doorMesh.position.set(1.5, 1.75, 0); doorMesh.scale.set(3.0, 3.5, 0.22); doorMesh.castShadow = true; doorPivot.add(doorMesh);
+const doorHandle = new THREE.Mesh(boxGeo, matColor(0xe7b85b, 0.25, 0.85));
+doorHandle.position.set(2.55, 1.5, 0.18); doorHandle.scale.set(0.2, 0.22, 0.2); doorPivot.add(doorHandle);
+
+let doorOpenTarget = 0, doorAngle = 0;
+const mansionPos = new THREE.Vector3(44, 0, 34), mansionDoor = new THREE.Vector3(44, 0, 42.6);
+const MANSION_BOUNDS = { minX: 34.4, maxX: 53.6, minZ: 25.4, maxZ: 40.6 };
+const isInsideMansionBounds = (x, z) => x >= MANSION_BOUNDS.minX && x <= MANSION_BOUNDS.maxX && z >= MANSION_BOUNDS.minZ && z <= MANSION_BOUNDS.maxZ;
+
+const furnitureCatalog = [
+  { id: 'sofa', name: 'Royal Sofa', action: 'Sit', price: 220000, color: 0x2c4b63, seatY: 0.56 },
+  { id: 'bed', name: 'King Bed', action: 'Sleep', price: 360000, color: 0xd9d2c5, seatY: 0.72 },
+  { id: 'tv', name: '85" Smart TV', action: 'Watch TV', price: 280000, color: 0x181c20, seatY: 0.2 },
+  { id: 'table', name: 'Dining Table', action: 'Eat / Dine', price: 190000, color: 0x6f4b32, seatY: 0.2 },
+  { id: 'stove', name: 'Chef Stove', action: 'Cook', price: 240000, color: 0x2a2f34, seatY: 0.2 },
+  { id: 'toilet', name: 'Smart Toilet', action: 'Use Toilet', price: 140000, color: 0xf4f6f8, seatY: 0.56 },
+  { id: 'bath', name: 'Rain Shower', action: 'Bathe', price: 310000, color: 0x9ec4d4, seatY: 0.16 },
+  { id: 'trampoline', name: 'Bounce Mat', action: 'Jump', price: 160000, color: 0x1c252c, seatY: 0.45 },
+  { id: 'desk', name: 'Work Desk', action: 'Work', price: 210000, color: 0x5d432c, seatY: 0.2 },
+  { id: 'mirror', name: 'Vanity Mirror', action: 'Check Look', price: 120000, color: 0xcfe8f2, seatY: 0.2 }
+];
+const ALLOWED_INTERIOR_IDS = new Set(furnitureCatalog.map(f => f.id));
+
+function buildRealisticFurniture(item) {
+  const g = new THREE.Group(), extra = {};
+  if (item.id === 'sofa') {
+    const fabric = matColor(item.color, 0.85), wood = matColor(0x3a2518, 0.7);
+    box(g, 0, 0.14, 0, 3.2, 0.34, 1.15, fabric);
+    box(g, 0, 0.48, -0.44, 3.2, 0.65, 0.28, fabric);
+    box(g, -1.48, 0.44, 0, 0.26, 0.56, 1.15, fabric); box(g, 1.48, 0.44, 0, 0.26, 0.56, 1.15, fabric);
+    for (const sx of [-1.4, 1.4]) for (const sz of [-0.45, 0.45]) box(g, sx, 0, sz, 0.14, 0.14, 0.14, wood, false);
+  } else if (item.id === 'bed') {
+    const frame = matColor(0x4b3322, 0.7), sheet = matColor(0xf1eee8, 0.9), duvet = matColor(0x2d4a63, 0.85);
+    box(g, 0, 0.18, 0, 2.8, 0.26, 3.1, frame); box(g, 0, 0.44, 0.1, 2.6, 0.28, 2.8, sheet);
+    box(g, 0, 0.54, 0.65, 2.66, 0.2, 1.65, duvet); box(g, 0, 0.44, -1.45, 2.9, 1.25, 0.22, frame);
+    for (const px of [-0.65, 0.65]) box(g, px, 0.64, -0.95, 0.95, 0.2, 0.55, matColor(0xffffff, 0.9));
+  } else if (item.id === 'tv') {
+    box(g, 0, 0.12, 0, 2.9, 0.52, 0.65, matColor(0x2b231b, 0.75));
+    box(g, 0, 0.64, 0, 0.25, 0.62, 0.25, matColor(0x14171a));
+    const scrMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x1d6fa5, emissiveIntensity: 0.4, roughness: 0.15 });
+    box(g, 0, 1.25, 0.04, 2.85, 1.45, 0.12, scrMat, false); extra.screenMat = scrMat;
+  } else if (item.id === 'table') {
+    const wood = matColor(item.color, 0.6); box(g, 0, 0.82, 0, 2.6, 0.14, 1.5, wood);
+    for (const lx of [-1.1, 1.1]) for (const lz of [-0.58, 0.58]) box(g, lx, 0, lz, 0.14, 0.82, 0.14, wood);
+    box(g, 0, 0.96, 0, 0.55, 0.05, 0.55, matColor(0xf8f8f6, 0.3), false);
+  } else if (item.id === 'stove') {
+    box(g, 0, 0, 0, 1.6, 1.05, 1.2, matColor(0x262b30, 0.5, 0.4)); box(g, 0, 1.05, 0, 1.54, 0.08, 1.14, matColor(0x111417, 0.25, 0.6), false);
+    const burners = [];
+    for (const bx of [-0.42, 0.42]) for (const bz of [-0.22, 0.22]) { const bm = new THREE.MeshStandardMaterial({ color: 0x3b2c2c, emissive: 0xff5500, emissiveIntensity: 0 }); const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.04, 14), bm); ring.position.set(bx, 1.14, bz); g.add(ring); burners.push(bm); }
+    extra.burners = burners;
+  } else if (item.id === 'toilet') {
+    const ceramic = matColor(0xf4f6f8, 0.2, 0.1); box(g, 0, 0, 0, 0.72, 0.48, 0.82, ceramic); box(g, 0, 0.48, -0.26, 0.68, 0.55, 0.28, ceramic);
+    extra.lid = box(g, 0, 0.49, 0.14, 0.64, 0.08, 0.52, ceramic, false);
+  } else if (item.id === 'bath') {
+    const pole = matColor(0xcbd5e1, 0.2, 0.85); box(g, 0, 0.04, 0, 1.8, 0.12, 1.8, matColor(0xe5eff5, 0.25));
+    box(g, -0.84, 0.16, -0.84, 0.08, 2.5, 0.08, pole, false); const head = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.22, 0.08, 16), pole); head.position.set(-0.55, 2.6, -0.55); g.add(head);
+  } else if (item.id === 'trampoline') {
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.09, 10, 28), matColor(0x1f2933, 0.5, 0.5)); rim.rotation.x = Math.PI / 2; rim.position.y = 0.45; g.add(rim);
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.38, 1.38, 0.06, 24), matColor(0x111827, 0.85)); disc.position.y = 0.45; g.add(disc); extra.disc = disc;
+  } else if (item.id === 'desk') {
+    box(g, 0, 0.82, 0, 2.1, 0.1, 0.95, matColor(0x5d432c, 0.65));
+    for (const lx of [-0.95, 0.95]) for (const lz of [-0.4, 0.4]) box(g, lx, 0, lz, 0.1, 0.82, 0.1, matColor(0x20252b));
+    box(g, 0, 0.92, -0.15, 1.05, 0.62, 0.08, new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x0e7490, emissiveIntensity: 0.35 }), false);
+  } else {
+    box(g, 0, 0, 0, 1.5, 2.1, 0.16, matColor(0xd4af37, 0.35, 0.7));
+    box(g, 0, 0.12, 0.09, 1.32, 1.85, 0.05, matColor(0xdbeafe, 0.08, 0.9), false);
+  }
+  return { group: g, extra };
+}
+
+const placedFurniture = [];
+let selectedFurnitureIdx = 0, catalogIdx = 0, designMode = false;
+const selectRing = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.42, 28), new THREE.MeshBasicMaterial({ color: 0xe7b85b, side: THREE.DoubleSide }));
+selectRing.rotation.x = -Math.PI / 2; selectRing.position.y = 0.23; selectRing.visible = false; mansion.add(selectRing);
+
+let insideMansion = false, activeStore = null, activeFurniture = null, activeBench = null, bathTimer = 0, workTimer = 0;
+const toast = document.getElementById('toast'), prompt = document.getElementById('prompt');
+function notify(msg) { toast.textContent = msg; toast.style.display = 'block'; clearTimeout(notify._t); notify._t = setTimeout(() => { toast.style.display = 'none'; }, 2500); }
+function canPlaceInMansion(item) {
+  if (!insideMansion) { notify('Walk inside Setemi\'s Mansion first.'); return false; }
+  if (!item || !ALLOWED_INTERIOR_IDS.has(item.id)) { notify('Only approved furniture can be placed indoors.'); return false; }
+  return true;
+}
+function hasOverlap(x, z, ignoreIdx = -1) {
+  return placedFurniture.some((f, i) => i !== ignoreIdx && Math.hypot(f.group.position.x - x, f.group.position.z - z) < 1.75);
+}
+function addFurnitureItem(item, x = null, z = null, rotY = 0, allowOutsideInit = false) {
+  if (!allowOutsideInit && !canPlaceInMansion(item)) return false;
+  const slots = [{ x: -4.5, z: -2.2 }, { x: 4.8, z: -3.2 }, { x: -4.5, z: -6.0 }, { x: 5.8, z: 2.6 }, { x: -6.2, z: 2.2 }, { x: 6.2, z: -6.2 }, { x: 1.5, z: -6.2 }, { x: 0, z: 1.4 }, { x: 0, z: -4.2 }, { x: -7.5, z: -2.2 }];
+  let px, pz;
+  if (x !== null && z !== null) {
+    px = THREE.MathUtils.clamp(x, -7.8, 7.8); pz = THREE.MathUtils.clamp(z, -7.2, 5.2);
+  } else {
+    const free = slots.find(s => !hasOverlap(s.x, s.z)) || slots[placedFurniture.length % slots.length];
+    px = free.x; pz = free.z;
+  }
+  const built = buildRealisticFurniture(item);
+  built.group.position.set(px, 0.2, pz); built.group.rotation.y = rotY; mansion.add(built.group);
+  const entry = { id: item.id, name: item.name, action: item.action, seatY: item.seatY, group: built.group, extra: built.extra };
+  placedFurniture.push(entry); selectedFurnitureIdx = placedFurniture.length - 1; updateDesignUI(); return entry;
+}
+
+function loadMansionLayout() {
+  try {
+    const raw = localStorage.getItem('lagos_mansion_layout');
+    if (raw) {
+      const list = JSON.parse(raw);
+      if (Array.isArray(list) && list.length) {
+        list.forEach(entry => {
+          const item = furnitureCatalog.find(f => f.id === entry.id);
+          if (item) addFurnitureItem(item, entry.x, entry.z, entry.r || 0, true);
+        });
+        return;
+      }
+    }
+  } catch (_) {}
+  addFurnitureItem(furnitureCatalog[0], -4.5, -2.2, 0, true);
+  addFurnitureItem(furnitureCatalog[1], -5.2, -6.0, 0, true);
+  addFurnitureItem(furnitureCatalog[2], -4.5, 2.2, Math.PI, true);
+  addFurnitureItem(furnitureCatalog[4], 5.6, -6.2, 0, true);
+  addFurnitureItem(furnitureCatalog[5], 6.4, 2.6, -Math.PI / 2, true);
+  addFurnitureItem(furnitureCatalog[6], 3.8, 2.6, 0, true);
+}
+loadMansionLayout();
+
+const fxParticles = Array.from({ length: 36 }, () => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 })); m.visible = false; scene.add(m); return { mesh: m, life: 0, vel: new THREE.Vector3() }; });
+let fxCursor = 0, fxTimer = 0;
+function spawnFx(pos, kind) {
+  const p = fxParticles[fxCursor++ % fxParticles.length]; p.life = kind === 'sleep' ? 1.2 : 0.65; p.mesh.visible = true;
+  p.mesh.position.set(pos.x + rand(-0.5, 0.5), pos.y + (kind === 'shower' ? 2.1 : 1.0), pos.z + rand(-0.5, 0.5));
+  p.mesh.material.color.setHex(kind === 'sleep' ? 0x93c5fd : (kind === 'brush' ? 0xf8fafc : (kind === 'scrub' ? 0xbae6fd : (kind === 'shower' ? 0x67e8f9 : 0xfdba74))));
+  p.mesh.scale.setScalar(kind === 'sleep' ? 1.35 : (kind === 'scrub' ? 1.05 : 0.72));
+  p.vel.set(rand(-0.6, 0.6), kind === 'shower' ? -5.5 : rand(1.1, 2.3), rand(-0.6, 0.6));
+}
+
+function nearestFurniture() {
+  if (!insideMansion) return null;
+  let best = null, dist = 2.25;
+  for (const f of placedFurniture) {
+    const wp = new THREE.Vector3(); f.group.getWorldPosition(wp); wp.y = 0;
+    const d = player.position.distanceTo(wp);
+    if (d < dist) { best = f; dist = d; }
+  }
+  return best;
+}
+function nearestBench() {
+  if (insideMansion) return null;
+  let best = null, dist = 2.4;
+  for (const b of benches) {
+    const d = player.position.distanceTo(b.group.position);
+    if (d < dist) { best = b; dist = d; }
+  }
+  return best;
+}
+
+function saveMansionLayout() {
+  localStorage.setItem('lagos_mansion_layout', JSON.stringify(placedFurniture.map(f => ({ id: f.id, x: f.group.position.x, z: f.group.position.z, r: f.group.rotation.y }))));
+}
+function updateDesignUI() {
+  const cat = furnitureCatalog[catalogIdx % furnitureCatalog.length], sel = placedFurniture[selectedFurnitureIdx];
+  document.getElementById('designLabel').textContent = sel ? `${sel.name} • Next: ${cat.name}` : `Next: ${cat.name}`;
+  selectRing.visible = designMode && insideMansion && !!sel;
+  if (sel) { selectRing.position.set(sel.group.position.x, 0.23, sel.group.position.z); selectRing.rotation.z = sel.group.rotation.y; }
+}
+function toggleDesign(force) {
+  const next = typeof force === 'boolean' ? force : !designMode;
+  if (next && !insideMansion) return notify('Walk inside Setemi\'s Mansion to use Interior Designer.');
+  designMode = next; document.getElementById('designer').classList.toggle('active', designMode); document.getElementById('mobileDesign').classList.toggle('active', designMode); updateDesignUI();
+}
+function moveSelected(dx, dz) {
+  const sel = placedFurniture[selectedFurnitureIdx]; if (!sel) return;
+  const nx = THREE.MathUtils.clamp(sel.group.position.x + dx, -7.8, 7.8);
+  const nz = THREE.MathUtils.clamp(sel.group.position.z + dz, -7.2, 5.2);
+  if (hasOverlap(nx, nz, selectedFurnitureIdx)) { sfx.error(); return notify('Too close to another item.'); }
+  sel.group.position.set(nx, 0.2, nz); updateDesignUI();
+}
+document.getElementById('dPrev').onclick = () => { catalogIdx = (catalogIdx + 1) % furnitureCatalog.length; updateDesignUI(); };
+document.getElementById('dMoveL').onclick = () => moveSelected(-0.8, 0); document.getElementById('dMoveR').onclick = () => moveSelected(0.8, 0);
+document.getElementById('dMoveF').onclick = () => moveSelected(0, -0.8); document.getElementById('dMoveB').onclick = () => moveSelected(0, 0.8);
+document.getElementById('dRot').onclick = () => { const sel = placedFurniture[selectedFurnitureIdx]; if (sel) { sel.group.rotation.y += Math.PI / 4; updateDesignUI(); } };
+document.getElementById('dBuy').onclick = () => { const item = furnitureCatalog[catalogIdx % furnitureCatalog.length]; if (!canPlaceInMansion(item) || cash < item.price) { sfx.error(); return notify('Cannot place or not enough cash.'); } cash -= item.price; addFurnitureItem(item); sfx.cash(); notify(`Placed ${item.name}!`); };
+document.getElementById('dRemove').onclick = () => { const sel = placedFurniture[selectedFurnitureIdx]; if (!sel) return; mansion.remove(sel.group); placedFurniture.splice(selectedFurnitureIdx, 1); selectedFurnitureIdx = Math.max(0, placedFurniture.length - 1); updateDesignUI(); };
+document.getElementById('dSave').onclick = () => { saveMansionLayout(); sfx.cash(); notify('Mansion layout saved!'); };
+document.getElementById('dExit').onclick = () => toggleDesign(false);
+
+const buildings = [], litWindows = [], lamps = [];
+const districtProfiles = [
+  { name: 'Victoria Island', colors: [0x9db4bc, 0x778e9c, 0xc8d6dc], hMin: 22, hMax: 66 },
+  { name: 'Ikoyi', colors: [0xe6dccb, 0xd8cfc0, 0xc7d1c9], hMin: 8, hMax: 24 },
+  { name: 'Lekki', colors: [0xd8d2c7, 0xb8c6c9, 0xe4d6c2], hMin: 9, hMax: 34 },
+  { name: 'Ikeja', colors: [0xd2d5d3, 0xc0c8c9, 0xb8afa2], hMin: 10, hMax: 28 },
+  { name: 'Surulere', colors: [0xc7b9a7, 0xd4c6b0, 0xa8b0ad], hMin: 7, hMax: 20 }
+];
+const districtForXZ = (x, z) => x > 90 ? 'Victoria Island' : z < -90 ? 'Ikoyi' : x < -90 ? 'Ikeja' : z > 90 ? 'Surulere' : 'Lekki';
+for (let gx = -2; gx <= 2; gx++) for (let gz = -2; gz <= 2; gz++) {
+  if (gx === 0 || gz === 0) continue;
+  const cx = gx * 90, cz = gz * 90, dName = districtForXZ(cx, cz);
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+    const bx = cx - 29 + c * 29 + rand(-2, 2), bz = cz - 29 + r * 29 + rand(-2, 2);
+    if (Math.hypot(bx - 44, bz - 34) < 22) continue;
+    const prof = districtProfiles.find(d => d.name === dName) || districtProfiles[2], w = rand(12, 22), h = rand(prof.hMin, prof.hMax), d = rand(12, 19);
+    const g = new THREE.Group(); g.position.set(bx, 0, bz); scene.add(g); box(g, 0, h / 2, 0, w, h, d, matColor(choose(prof.colors), 0.85));
+    const floors = Math.max(2, Math.floor(h / 3.4)), cols = Math.max(2, Math.floor(w / 3.4));
+    for (let f = 0; f < floors; f++) for (let col = 0; col < cols; col++) {
+      const wx = -w / 2 + 1.6 + col * (w - 3.2) / Math.max(1, cols - 1), wy = 1.7 + f * (h - 2.5) / floors;
+      const isLit = Math.random() > 0.65, m = isLit ? mats.litWindow.clone() : mats.glass;
+      box(g, wx, wy, d / 2 + 0.035, 1.05, 1.35, 0.08, m, false); if (isLit) litWindows.push(m);
+    }
+    addCollider(bx, bz, w, d); buildings.push({ x: bx, z: bz, w, d });
+  }
+}
+for (let p = -270; p <= 270; p += 45) {
+  for (const [lx, lz] of [[p, 12], [p, -12], [12, p], [-12, p]]) { const g = new THREE.Group(); g.position.set(lx, 0, lz); scene.add(g); const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.17, 7, 8), matColor(0x444b50)); pole.position.y = 3.5; g.add(pole); const lm = new THREE.MeshStandardMaterial({ color: 0xffe4a1, emissive: 0xffb347, emissiveIntensity: 0.15 }); const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.16, 0.35), lm); lamp.position.set(1.25, 6.65, 0); g.add(lamp); lamps.push(lm); }
+  if (p % 90 !== 0) for (const [tx, tz] of [[p, 16], [p, -16], [16, p], [-16, p]]) { const g = new THREE.Group(); g.position.set(tx, 0, tz); scene.add(g); const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.32, 4.4, 7), mats.trunk); tr.position.y = 2.2; g.add(tr); const fr = new THREE.Mesh(new THREE.ConeGeometry(1.6, 3.2, 6), mats.leaf); fr.position.y = 4.6; g.add(fr); }
+}
+
+const kiosks = [];
+function kiosk(x, z, label, price, item) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+  box(g, 0, 1.3, 0, 4.6, 2.6, 3.6, matColor(0xb9a78d)); box(g, 0, 2.75, 0, 5.1, 0.25, 4.0, matColor(0x9c4033));
+  const storeDoor = new THREE.Mesh(boxGeo, matColor(0x4b2f1f, 0.6)); storeDoor.position.set(0, 1.0, 1.85); storeDoor.scale.set(1.4, 2.0, 0.14); g.add(storeDoor);
+  addCollider(x, z, 4.6, 3.6); kiosks.push({ label, price, item, x, z, pos: new THREE.Vector3(x, 0, z + 2.8), insidePos: new THREE.Vector3(x, 0, z + 0.6), doorMesh: storeDoor });
+}
+kiosk(25, 22, 'MAMA TEE FOODS', 4500, 'Jollof Plate'); kiosk(-25, 22, 'PHONE ACCESSORIES', 15000, 'Powerbank');
+kiosk(25, -22, 'COLD DRINKS', 2000, 'Zobo Drink'); kiosk(-90, 22, 'IKEJA MALL', 45000, 'Designer Jacket'); kiosk(105, -22, 'VI LUXURY STORE', 120000, 'Watch');
+box(scene, 0, -0.05, -310, 680, 0.3, 38, matColor(0x2c6e82), false);
+
+// Human rig + towel outfit swap
+const shadowCanvas = document.createElement('canvas'); shadowCanvas.width = 64; shadowCanvas.height = 64; const sctx = shadowCanvas.getContext('2d'), grad = sctx.createRadialGradient(32, 32, 4, 32, 32, 30);
+grad.addColorStop(0, 'rgba(0,0,0,0.48)'); grad.addColorStop(1, 'rgba(0,0,0,0)'); sctx.fillStyle = grad; sctx.fillRect(0, 0, 64, 64); const contactShadowTex = new THREE.CanvasTexture(shadowCanvas);
+
+function makeHuman(options = {}) {
+  const g = new THREE.Group(), hScale = options.heightScale ?? rand(0.94, 1.06), bScale = options.buildScale ?? rand(0.92, 1.08);
+  g.scale.set(bScale, hScale, bScale);
+  const skin = matColor(options.skin ?? 0x8b593e, 0.84, 0.04);
+  const shirtMat = options.ankara ? new THREE.MeshStandardMaterial({ map: makeFabricTexture(options.shirt ?? 0x244f78, options.accent ?? 0xe7b85b, options.pattern ?? 'stripe'), roughness: 0.85 }) : matColor(options.shirt ?? 0x244f78, 0.88, 0.04);
+  const trousers = matColor(options.trousers ?? 0x202a35, 0.93, 0.03), shoes = matColor(options.shoes ?? 0x17191b, 0.65, 0.12), hair = matColor(options.hair ?? 0x171311, 0.94, 0.04);
+  const towelMat = matColor(0xf8fafc, 0.95);
+  const sphere = new THREE.SphereGeometry(1, 14, 10), limbGeo = new THREE.CapsuleGeometry(0.102, 0.46, 5, 9);
+  const part = (p, geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; m.receiveShadow = true; p.add(m); return m; };
+  const shadowDisc = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15), new THREE.MeshBasicMaterial({ map: contactShadowTex, transparent: true, depthWrite: false }));
+  shadowDisc.rotation.x = -Math.PI / 2; shadowDisc.position.y = 0.03; g.add(shadowDisc);
+  const bodyRoot = new THREE.Group(); g.add(bodyRoot); const torsoGroup = new THREE.Group(); torsoGroup.position.set(0, 0.95, 0); bodyRoot.add(torsoGroup);
+  const shirtMesh = part(torsoGroup, new THREE.CapsuleGeometry(0.305, 0.6, 6, 12), shirtMat, 0, 0.44, 0, 1.06, 1.04, 0.74);
+  const towelWrap = part(torsoGroup, new THREE.CylinderGeometry(0.36, 0.39, 0.92, 16), towelMat, 0, 0.18, 0, 1.05, 1.0, 1.02); towelWrap.visible = false;
+  const toothbrush = part(torsoGroup, new THREE.BoxGeometry(0.06, 0.24, 0.06), matColor(0x38bdf8, 0.3), 0.38, 0.98, 0.2); toothbrush.visible = false;
+  const headGroup = new THREE.Group(); headGroup.position.set(0, 1.26, 0); torsoGroup.add(headGroup);
+  part(headGroup, sphere, skin, 0, 0, 0, 0.232, 0.298, 0.224); part(headGroup, sphere, hair, 0, 0.205, 0, 0.245, 0.13, 0.235);
+  const limbs = {}, origMats = { shirt: shirtMat, trousers, shoes };
+  for (const side of [-1, 1]) {
+    const arm = new THREE.Group(); arm.position.set(side * 0.375, 0.79, 0); torsoGroup.add(arm); const upArm = part(arm, limbGeo, shirtMat, 0, -0.24, 0, 1, 1, 0.95);
+    const fore = new THREE.Group(); fore.position.set(0, -0.48, 0); arm.add(fore); part(fore, limbGeo, skin, 0, -0.22, 0, 0.82, 0.9, 0.82); limbs[side < 0 ? 'leftArm' : 'rightArm'] = { upper: arm, lower: fore, upArm };
+    const leg = new THREE.Group(); leg.position.set(side * 0.145, 0.86, 0); bodyRoot.add(leg); const upLeg = part(leg, new THREE.CapsuleGeometry(0.128, 0.41, 5, 9), trousers, 0, -0.24, 0, 1, 1, 0.9);
+    const shin = new THREE.Group(); shin.position.set(0, -0.47, 0); leg.add(shin); const loLeg = part(shin, new THREE.CapsuleGeometry(0.094, 0.38, 5, 9), trousers, 0, -0.21, 0); const shoe = part(shin, new THREE.BoxGeometry(0.195, 0.12, 0.33), shoes, 0, -0.46, -0.075); limbs[side < 0 ? 'leftLeg' : 'rightLeg'] = { upper: leg, lower: shin, upLeg, loLeg, shoe };
+  }
+  g.userData = { limbs, headGroup, torsoGroup, bodyRoot, shirtMesh, towelWrap, toothbrush, skin, origMats };
+  g.userData.setTowelMode = enabled => {
+    shirtMesh.visible = !enabled; towelWrap.visible = enabled; toothbrush.visible = enabled;
+    limbs.leftArm.upArm.material = enabled ? skin : origMats.shirt; limbs.rightArm.upArm.material = enabled ? skin : origMats.shirt;
+    for (const k of ['leftLeg', 'rightLeg']) { limbs[k].upLeg.material = enabled ? skin : origMats.trousers; limbs[k].loLeg.material = enabled ? skin : origMats.trousers; limbs[k].shoe.visible = !enabled; }
+  };
+  return g;
+}
+
+const player = makeHuman({ skin: 0x89583e, shirt: 0x244f78, accent: 0xe7b85b, ankara: true, pattern: 'stripe', trousers: 0x202a35, shoes: 0x111315, hair: 0x171311, heightScale: 1.02 });
+player.position.set(38, 0, 44.5); scene.add(player);
+
+const puffs = Array.from({ length: 16 }, () => { const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), new THREE.MeshBasicMaterial({ color: 0xe7d8bc, transparent: true, opacity: 0 })); mesh.visible = false; scene.add(mesh); return { mesh, life: 0, vel: new THREE.Vector3() }; });
+let puffCursor = 0, puffTimer = 0;
+function spawnPuff(pos, dir) { const p = puffs[puffCursor++ % puffs.length]; p.life = 0.42; p.mesh.visible = true; p.mesh.position.set(pos.x + rand(-0.35, 0.35), 0.25, pos.z + rand(-0.35, 0.35)); p.mesh.scale.setScalar(0.6); p.vel.set(-dir.x * rand(1.4, 2.6) + rand(-0.7, 0.7), rand(1.1, 2.1), -dir.z * rand(1.4, 2.6) + rand(-0.7, 0.7)); }
+
+const npcs = [];
+for (let i = 0; i < 24; i++) {
+  const side = choose([-1, 1]), along = rand(-220, 220), mesh = makeHuman({ skin: choose([0x70432f, 0x9b684b, 0x5d392c, 0x75452f]), shirt: choose([0x9a382d, 0xd4b77b, 0x8b6a9d, 0x2f5d50]), ankara: Math.random() > 0.5 });
+  const x = Math.random() > 0.5 ? along : side * 13.5, z = Math.random() > 0.5 ? side * 13.5 : along; mesh.position.set(x, 0, z); scene.add(mesh);
+  npcs.push({ mesh, origin: new THREE.Vector3(x, 0, z), phase: rand(0, Math.PI * 2), radius: rand(3, 8), speed: rand(0.35, 0.75) });
+}
+
+// Vehicles + headlights & taillights
+const cars = [];
+const carCatalog = [{ name: 'Lekki Sedan', price: 650000, color: 0x253c67 }, { name: 'Danfo Minibus', price: 420000, color: 0xf2be24 }, { name: 'VI Sports Coupe', price: 1850000, color: 0xb8292f }, { name: 'Ikoyi SUV', price: 2400000, color: 0xe6e8ea }];
+function makeCar(x, z, color = 0x252a30, trackMode = null, owned = false, label = 'Vehicle', allowMansionInit = false) {
+  if (!allowMansionInit && (insideMansion || isInsideMansionBounds(x, z))) { notify('Vehicles cannot spawn inside Setemi\'s Mansion.'); return null; }
+  const g = new THREE.Group(); g.position.set(x, 0.2, z); scene.add(g);
+  const paint = matColor(color, 0.35, 0.45), glass = matColor(0x34515e, 0.18, 0.4), rubber = matColor(0x17191b);
+  box(g, 0, 0.8, 0, 2.15, 0.8, 4.3, paint); box(g, 0, 1.45, -0.15, 1.8, 0.8, 2.3, paint); box(g, 0, 1.48, -0.15, 1.83, 0.62, 2.33, glass, false);
+  const headMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff3c4, emissiveIntensity: 0.2 });
+  const tailMat = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, emissive: 0xff2222, emissiveIntensity: 0.2 });
+  for (const side of [-0.72, 0.72]) { box(g, side, 0.82, 2.16, 0.36, 0.22, 0.08, headMat, false); box(g, side, 0.82, -2.16, 0.36, 0.22, 0.08, tailMat, false); }
+  for (const side of [-1, 1]) for (const zz of [-1.35, 1.35]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.43, 0.25, 16), rubber); w.rotation.z = Math.PI / 2; w.position.set(side * 1.08, 0.48, zz); w.castShadow = true; g.add(w); }
+  const data = { group: g, speed: 0, angle: 0, trackMode, owned, label, headMat, tailMat }; cars.push(data); return data;
+}
+makeCar(32, 44, 0x253c67, null, true, 'Personal Lekki Sedan', true);
+makeCar(-17, 30, 0x8c2823, null, false, 'Neighbor\'s Coupe', true);
+makeCar(-220, -220, 0xf2be24, { speed: 26 }, false, 'Danfo', true);
+makeCar(220, -220, 0xb8292f, { speed: 32 }, false, 'Traffic Coupe', true);
+
+// Danfo Gig passenger marker + 3D Waypoint Beacon + Waiting Passenger NPCs
+const gigStops = [
+  { name: 'Lekki Phase 1', x: 35, z: 12 },
+  { name: 'Victoria Island', x: 135, z: -12 },
+  { name: 'Ikeja City', x: -135, z: 12 },
+  { name: 'Surulere', x: -12, z: 135 }
+];
+const gigMarker = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 2.8, 0.25, 24), new THREE.MeshBasicMaterial({ color: 0x4ee39c, transparent: true, opacity: 0.45 }));
+gigMarker.position.y = 0.2; gigMarker.visible = false; scene.add(gigMarker);
+let activeGig = null;
+
+const gigBeaconGroup = new THREE.Group();
+gigBeaconGroup.visible = false;
+scene.add(gigBeaconGroup);
+
+const gigBeam = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.65, 1.45, 36, 18, 1, true),
+  new THREE.MeshBasicMaterial({ color: 0x4ee39c, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false })
+);
+gigBeam.position.y = 18;
+gigBeaconGroup.add(gigBeam);
+
+const gigRing = new THREE.Mesh(
+  new THREE.RingGeometry(2.7, 3.45, 32),
+  new THREE.MeshBasicMaterial({ color: 0xe7b85b, transparent: true, opacity: 0.9, side: THREE.DoubleSide })
+);
+gigRing.rotation.x = -Math.PI / 2;
+gigRing.position.y = 0.14;
+gigBeaconGroup.add(gigRing);
+
+const gigPassengers = { pickup: null, drop: null };
+function clearGigPassengers() {
+  for (const key of ['pickup', 'drop']) {
+    if (gigPassengers[key]) { scene.remove(gigPassengers[key]); gigPassengers[key] = null; }
+  }
+}
+function spawnGigPassengers(pick, drop) {
+  clearGigPassengers();
+  gigPassengers.pickup = makeHuman({ skin: 0x70432f, shirt: 0xe7b85b, ankara: true, pattern: 'stripe' });
+  gigPassengers.pickup.position.set(pick.x + 2.4, 0, pick.z + 2.2);
+  scene.add(gigPassengers.pickup);
+
+  gigPassengers.drop = makeHuman({ skin: 0x9b684b, shirt: 0x38bdf8, ankara: false });
+  gigPassengers.drop.position.set(drop.x - 2.4, 0, drop.z + 2.2);
+  gigPassengers.drop.visible = false;
+  scene.add(gigPassengers.drop);
+}
+
+// Rain
+const rainCount = 600, rainPositions = new Float32Array(rainCount * 3);
+for (let i = 0; i < rainCount; i++) { rainPositions[i * 3] = rand(-90, 90); rainPositions[i * 3 + 1] = rand(0, 45); rainPositions[i * 3 + 2] = rand(-90, 90); }
+const rainGeo = new THREE.BufferGeometry(); rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPositions, 3));
+const rainPoints = new THREE.Points(rainGeo, new THREE.PointsMaterial({ color: 0xbcd8eb, size: 0.28, transparent: true, opacity: 0 })); scene.add(rainPoints);
+
+// State & Needs
+const keys = {};
+let joyX = 0, joyY = 0, mobileSprint = false, cash = 2500000, bank = 5000000, inventory = [];
+let energy = 100, hunger = 100, hygiene = 100;
+let yaw = 0, pitch = -0.18, turnVel = 0, bodyYaw = 0, inCar = false, currentCar = null, night = false, weatherIdx = 0, gameMinutes = 8 * 60;
+const weathers = ['Clear', 'Rain', 'Storm'], fmt = n => '₦' + Math.round(n).toLocaleString('en-NG');
+
+function nearestInteractable() {
+  let best = null, dist = 4.2;
+  if (player.position.distanceTo(mansionDoor) < dist || player.position.distanceTo(new THREE.Vector3(44, 0, 40.8)) < dist) return { type: 'mansion' };
+  const furn = nearestFurniture(); if (furn) return { type: 'furniture', data: furn };
+  const bench = nearestBench(); if (bench) return { type: 'bench', data: bench };
+  for (const k of kiosks) { const d = player.position.distanceTo(k.pos); if (d < dist) { best = { type: 'kiosk', data: k }; dist = d; } }
+  for (const c of cars) { if (c.trackMode) continue; const d = player.position.distanceTo(c.group.position); if (d < dist) { best = { type: 'car', data: c }; dist = d; } }
+  return best;
+}
+
+function stopSeatedOrFurniture() {
+  if (activeFurniture?.extra?.burners) activeFurniture.extra.burners.forEach(b => { b.emissiveIntensity = 0; });
+  if (activeFurniture?.extra?.lid) activeFurniture.extra.lid.rotation.x = 0;
+  activeFurniture = null; activeBench = null; bathTimer = 0; workTimer = 0;
+  player.userData.setTowelMode(false);
+  player.rotation.set(0, bodyYaw, 0); player.position.y = 0; player.userData.bodyRoot.position.set(0, 0, 0);
+  player.userData.torsoGroup.rotation.set(0, 0, 0);
+}
+
+function applySeatedPose(L, seatY) {
+  player.position.y = Math.max(0, seatY - 0.86);
+  player.userData.bodyRoot.position.set(0, 0, 0);
+  player.userData.torsoGroup.rotation.set(-0.08, 0, 0);
+  L.leftLeg.upper.rotation.set(-1.52, 0, 0.04); L.rightLeg.upper.rotation.set(-1.52, 0, -0.04);
+  L.leftLeg.lower.rotation.set(1.48, 0, 0); L.rightLeg.lower.rotation.set(1.48, 0, 0);
+  L.leftArm.upper.rotation.set(-0.55, 0, 0.14); L.rightArm.upper.rotation.set(-0.55, 0, -0.14);
+  L.leftArm.lower.rotation.set(-0.65, 0, 0); L.rightArm.lower.rotation.set(-0.65, 0, 0);
+}
+
+function interact() {
+  if (activeFurniture || activeBench) { stopSeatedOrFurniture(); notify('Finished.'); return; }
+  if (inCar && currentCar) { inCar = false; player.visible = true; player.position.set(currentCar.group.position.x + 2.6, 0, currentCar.group.position.z); resolveCollisions(player.position, 0.7); currentCar.speed = 0; currentCar = null; notify('Stepped out of vehicle.'); return; }
+  if (activeStore) { const k = activeStore; if (cash >= k.price) { cash -= k.price; inventory.push(k.item); sfx.cash(); notify(`Bought ${k.item} (${fmt(k.price)}) inside ${k.label}.`); } activeStore = null; k.doorMesh.rotation.y = 0; player.position.copy(k.pos); notify(`Exited ${k.label}.`); return; }
+  const n = nearestInteractable(); if (!n) return notify('Move closer to a door, seat, or your personal car.');
+  if (n.type === 'mansion') { doorOpen = !doorOpen; doorOpenTarget = doorOpen ? Math.PI * 0.58 : 0; sfx.door(); notify(doorOpen ? 'Door opened — walk inside yourself.' : 'Door closed.'); return; }
+  if (n.type === 'bench') { activeBench = n.data; player.position.set(n.data.group.position.x, 0, n.data.group.position.z + 0.14); player.rotation.set(0, n.data.group.rotation.y, 0); notify('Sitting on park bench.'); return; }
+  if (n.type === 'furniture') {
+    if (!insideMansion) return notify('You cannot access furniture from outside.');
+    const f = n.data; activeFurniture = f; bathTimer = 0; workTimer = 0;
+    const wp = new THREE.Vector3(); f.group.getWorldPosition(wp);
+    player.rotation.set(0, f.group.rotation.y, 0);
+    if (f.id === 'bed') {
+      player.position.set(wp.x, f.seatY, wp.z + 0.25); player.userData.bodyRoot.rotation.x = -Math.PI / 2; player.userData.bodyRoot.position.set(0, 0.88, 0.18);
+      notify('Sleeping on King Bed — restoring Energy & fast-forwarding time.');
+    } else if (f.id === 'toilet') {
+      player.position.set(wp.x, f.seatY - 0.86, wp.z + 0.12); player.userData.bodyRoot.rotation.x = 0;
+      if (f.extra?.lid) f.extra.lid.rotation.x = -0.85;
+      hygiene = Math.min(100, hygiene + 8); notify('Using Smart Toilet.');
+    } else if (f.id === 'bath') {
+      player.position.set(wp.x, 0.2, wp.z + 0.1); player.userData.bodyRoot.rotation.x = 0; player.userData.setTowelMode(true);
+      notify('Towel mode — brushing teeth first, then scrubbing.');
+    } else if (f.id === 'stove') {
+      player.position.set(wp.x, 0.2, wp.z + 0.65); player.userData.bodyRoot.rotation.x = 0;
+      inventory.push('Homemade Jollof'); hunger = Math.min(100, hunger + 20); sfx.cash();
+      notify('Cooked Homemade Jollof (+Hunger, added to Bag)!');
+    } else {
+      player.position.set(wp.x, 0.2, wp.z + (f.id === 'sofa' ? 0.14 : 0.65)); player.userData.bodyRoot.rotation.x = 0;
+      notify(`${f.action} on ${f.name}!`);
+    }
+    return;
+  }
+  if (n.type === 'car') { if (!n.data.owned) { sfx.error(); return notify(`${n.data.label} is locked. Buy a car in Phone → Garage.`); } currentCar = n.data; inCar = true; player.visible = false; sfx.door(); notify(`Entered ${n.data.label}!`); return; }
+  if (n.type === 'kiosk') { const k = n.data; activeStore = k; k.doorMesh.rotation.y = -Math.PI * 0.52; player.position.copy(k.insidePos); sfx.door(); if (cash >= k.price) { cash -= k.price; inventory.push(k.item); sfx.cash(); notify(`Entered ${k.label} & bought ${k.item}!`); } else notify(`Entered ${k.label}. Need ${fmt(k.price)} for ${k.item}.`); }
+}
+
+function togglePhone() { const p = document.getElementById('phone'); const opening = p.style.display !== 'block'; p.style.display = opening ? 'block' : 'none'; if (opening) document.exitPointerLock?.(); }
+function addPhoneBtn(label, fn) { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = fn; document.getElementById('phoneActions').appendChild(b); }
+
+function saveFullGame() {
+  saveMansionLayout();
+  localStorage.setItem('lagos_save_v1', JSON.stringify({
+    cash, bank, energy, hunger, hygiene, gameMinutes, weatherIdx, inventory,
+    pos: [player.position.x, player.position.z],
+    ownedCars: cars.filter(c => c.owned).map(c => ({ label: c.label, color: c.group.children[0]?.material?.color?.getHex?.() || 0x253c67, x: c.group.position.x, z: c.group.position.z }))
+  }));
+  sfx.cash(); notify('Game saved!');
+}
+function loadFullGame() {
+  try {
+    const d = JSON.parse(localStorage.getItem('lagos_save_v1') || 'null');
+    if (!d) return false;
+    cash = d.cash ?? cash; bank = d.bank ?? bank; energy = d.energy ?? 100; hunger = d.hunger ?? 100; hygiene = d.hygiene ?? 100;
+    gameMinutes = d.gameMinutes ?? gameMinutes; weatherIdx = d.weatherIdx ?? 0; inventory = Array.isArray(d.inventory) ? d.inventory : [];
+    if (Array.isArray(d.pos)) { player.position.set(d.pos[0], 0, d.pos[1]); resolveCollisions(player.position, 0.72); }
+    notify('Save loaded!'); return true;
+  } catch (_) { return false; }
+}
+
+document.querySelectorAll('.app').forEach(el => el.addEventListener('click', () => {
+  const name = el.dataset.app, msg = document.getElementById('phoneMessage'), acts = document.getElementById('phoneActions'); acts.innerHTML = '';
+  if (name === 'Jobs') {
+    msg.textContent = activeGig ? `Deliver to ${activeGig.drop.name} for ${fmt(activeGig.payout)}.` : 'Pick up a passenger in Lekki and drive to a district stop.';
+    addPhoneBtn(activeGig ? 'Cancel Gig' : 'Start Danfo Gig', () => {
+      if (activeGig) {
+        activeGig = null; gigMarker.visible = false; gigBeaconGroup.visible = false; clearGigPassengers();
+        msg.textContent = 'Gig cancelled.'; return;
+      }
+      const pick = gigStops[0], drop = gigStops[Math.floor(1 + Math.random() * (gigStops.length - 1))];
+      activeGig = { stage: 'pickup', pick, drop, payout: 45000 };
+      gigMarker.visible = true; gigMarker.position.set(pick.x, 0.2, pick.z);
+      gigBeaconGroup.visible = true; gigBeaconGroup.position.set(pick.x, 0, pick.z);
+      spawnGigPassengers(pick, drop);
+      sfx.cash(); msg.textContent = `Drive to ${pick.name} beacon to pick up passenger!`;
+    });
+  } else if (name === 'Bag') {
+    msg.textContent = inventory.length ? `Items: ${inventory.join(', ')}` : 'Bag is empty. Buy food or cook at Chef Stove.';
+    if (inventory.length) addPhoneBtn(`Use ${inventory[0]}`, () => {
+      const used = inventory.shift();
+      hunger = Math.min(100, hunger + 30); energy = Math.min(100, energy + 10); sfx.cash();
+      msg.textContent = `Used ${used} (+Hunger). Left: ${inventory.length}`;
+    });
+  } else if (name === 'Banking') {
+    msg.textContent = `Cash: ${fmt(cash)} | Bank: ${fmt(bank)}`;
+    addPhoneBtn('Deposit ₦250k', () => { if (cash >= 250000) { cash -= 250000; bank += 250000; sfx.cash(); msg.textContent = `Cash: ${fmt(cash)} | Bank: ${fmt(bank)}`; } });
+    addPhoneBtn('Withdraw ₦250k', () => { if (bank >= 250000) { bank -= 250000; cash += 250000; sfx.cash(); msg.textContent = `Cash: ${fmt(cash)} | Bank: ${fmt(bank)}`; } });
+  } else if (name === 'Garage') {
+    if (insideMansion) { msg.textContent = 'Step outside Setemi\'s Mansion to buy vehicles.'; addPhoneBtn('Go to Door', () => player.position.copy(mansionDoor)); return; }
+    msg.textContent = `Personal cars: ${cars.filter(c => c.owned).length}.`;
+    carCatalog.forEach(item => addPhoneBtn(`${item.name} (${fmt(item.price)})`, () => { if (cash < item.price) return notify('Not enough cash.'); const c = makeCar(player.position.x + 3.5, player.position.z + 2.5, item.color, null, true, `Personal ${item.name}`); if (!c) return; cash -= item.price; sfx.cash(); notify(`Purchased ${item.name}!`); }));
+  } else if (name === 'Shopping') {
+    if (!insideMansion) { msg.textContent = 'Walk inside Setemi\'s Mansion first.'; addPhoneBtn('Go to Door', () => player.position.copy(mansionDoor)); return; }
+    msg.textContent = `Placed furniture (${placedFurniture.length}):`;
+    furnitureCatalog.forEach(item => addPhoneBtn(`${item.name} (${fmt(item.price)})`, () => { if (!canPlaceInMansion(item) || cash < item.price) return notify('Cannot place or not enough cash.'); cash -= item.price; addFurnitureItem(item); sfx.cash(); notify(`Placed ${item.name}.`); }));
+  } else if (name === 'Properties') { msg.textContent = 'Setemi\'s Mansion (Lekki)'; addPhoneBtn('Go to Door', () => player.position.copy(mansionDoor)); }
+  else if (name === 'Maps') { msg.textContent = `Coords: (${Math.round(player.position.x)}, ${Math.round(player.position.z)})`; }
+  else {
+    msg.textContent = `Weather: ${weathers[weatherIdx]}`;
+    addPhoneBtn('Cycle Weather', () => { weatherIdx = (weatherIdx + 1) % weathers.length; notify(`Weather: ${weathers[weatherIdx]}`); });
+    addPhoneBtn('Save Game', saveFullGame);
+    addPhoneBtn('Load Save', loadFullGame);
+    addPhoneBtn('Unstick Player', () => { stopSeatedOrFurniture(); inCar = false; currentCar = null; player.visible = true; player.position.copy(mansionDoor); notify('Moved to mansion door.'); });
+  }
+}));
+
+const mobileHornBtn = document.getElementById('mobileHorn'), mobileSprintBtn = document.getElementById('mobileSprint'), mobileDesignBtn = document.getElementById('mobileDesign'), mobileInteractBtn = document.getElementById('mobileInteract'), mobilePhoneBtn = document.getElementById('mobilePhone');
+mobileHornBtn.onclick = () => sfx.horn();
+mobileInteractBtn.onclick = interact; mobilePhoneBtn.onclick = togglePhone; mobileDesignBtn.onclick = () => toggleDesign();
+mobileSprintBtn.addEventListener('pointerdown', e => { e.preventDefault(); mobileSprint = true; mobileSprintBtn.classList.add('active'); });
+['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => mobileSprintBtn.addEventListener(ev, () => { mobileSprint = false; mobileSprintBtn.classList.remove('active'); }));
+
+function syncMobileControls(near, moving) {
+  mobileHornBtn.style.display = inCar ? '' : 'none';
+  mobileSprintBtn.style.display = (!inCar && !activeFurniture && !activeBench && moving) ? '' : 'none';
+  mobileDesignBtn.style.display = insideMansion ? '' : 'none';
+  if (activeFurniture || activeBench || inCar || activeStore) {
+    mobileInteractBtn.style.display = '';
+    mobileInteractBtn.textContent = activeBench ? 'STAND' : (activeFurniture ? 'STOP' : 'EXIT');
+  } else if (near) {
+    mobileInteractBtn.style.display = '';
+    mobileInteractBtn.textContent = near.type === 'furniture' ? near.data.action.toUpperCase()
+      : near.type === 'bench' ? 'SIT'
+      : near.type === 'car' ? (near.data.owned ? 'DRIVE' : 'LOCKED')
+      : (doorOpen ? 'CLOSE DOOR' : 'OPEN DOOR');
+  } else mobileInteractBtn.style.display = 'none';
+}
+
+// Bulletproof Mobile Joystick (Pointer Events + Touch Events fallback + single-finger lock)
+const joyZone = document.getElementById('joyZone'), joyKnob = document.getElementById('joyKnob');
+let joyPointerId = null, joyTouchId = null;
+function setJoyFromClient(clientX, clientY) {
+  const r = joyZone.getBoundingClientRect();
+  const cx = r.left + r.width * 0.5, cy = r.top + r.height * 0.5;
+  const maxR = r.width * 0.42;
+  let dx = clientX - cx, dy = clientY - cy;
+  const dist = Math.hypot(dx, dy);
+  if (dist > maxR && dist > 0) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+  joyKnob.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+  const nx = dx / maxR, ny = dy / maxR, mag = Math.hypot(nx, ny);
+  if (mag < 0.14) { joyX = 0; joyY = 0; }
+  else { joyX = THREE.MathUtils.clamp(nx, -1, 1); joyY = THREE.MathUtils.clamp(ny, -1, 1); }
+}
+function clearJoystick() {
+  joyPointerId = null; joyTouchId = null;
+  joyX = 0; joyY = 0;
+  joyKnob.style.transform = 'translate3d(0px, 0px, 0)';
+}
+joyZone.addEventListener('pointerdown', e => {
+  if (joyPointerId !== null) return;
+  e.preventDefault(); e.stopPropagation();
+  joyPointerId = e.pointerId;
+  try { joyZone.setPointerCapture(e.pointerId); } catch (_) {}
+  setJoyFromClient(e.clientX, e.clientY);
+}, { passive: false });
+joyZone.addEventListener('pointermove', e => {
+  if (e.pointerId !== joyPointerId) return;
+  e.preventDefault(); e.stopPropagation();
+  setJoyFromClient(e.clientX, e.clientY);
+}, { passive: false });
+['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => joyZone.addEventListener(ev, e => {
+  if (e.pointerId === joyPointerId) clearJoystick();
+}));
+joyZone.addEventListener('touchstart', e => {
+  if (joyTouchId !== null) return;
+  const t = e.changedTouches[0]; if (!t) return;
+  e.preventDefault(); e.stopPropagation();
+  joyTouchId = t.identifier;
+  setJoyFromClient(t.clientX, t.clientY);
+}, { passive: false });
+joyZone.addEventListener('touchmove', e => {
+  if (joyTouchId === null) return;
+  for (const t of e.changedTouches) {
+    if (t.identifier === joyTouchId) { e.preventDefault(); e.stopPropagation(); setJoyFromClient(t.clientX, t.clientY); break; }
+  }
+}, { passive: false });
+['touchend', 'touchcancel'].forEach(ev => joyZone.addEventListener(ev, e => {
+  for (const t of e.changedTouches) {
+    if (t.identifier === joyTouchId) { clearJoystick(); break; }
+  }
+}));
+
+// Camera touch drag (strictly ignores joystick pointerId)
+const canvas = renderer.domElement;
+let lookPointerId = null, lastLookX = 0, lastLookY = 0;
+canvas.addEventListener('pointerdown', e => {
+  if (e.pointerType !== 'mouse' && e.pointerId !== joyPointerId && lookPointerId === null) {
+    lookPointerId = e.pointerId; lastLookX = e.clientX; lastLookY = e.clientY;
+  }
+});
+canvas.addEventListener('pointermove', e => {
+  if (e.pointerId !== lookPointerId || e.pointerId === joyPointerId) return;
+  const dx = e.clientX - lastLookX, dy = e.clientY - lastLookY;
+  lastLookX = e.clientX; lastLookY = e.clientY;
+  yaw -= dx * 0.0065; pitch = THREE.MathUtils.clamp(pitch - dy * 0.005, -0.85, 0.35);
+});
+['pointerup', 'pointercancel'].forEach(ev => canvas.addEventListener(ev, e => { if (e.pointerId === lookPointerId) lookPointerId = null; }));
+
+let lockBlocked = false;
+function tryLockPointer() { if (lockBlocked || matchMedia('(pointer:coarse)').matches) return; try { const res = canvas.requestPointerLock?.(); if (res && typeof res.catch === 'function') res.catch(() => {}); } catch (_) {} }
+document.addEventListener('pointerlockerror', () => { lockBlocked = true; });
+window.addEventListener('lagos:enter', () => tryLockPointer());
+document.addEventListener('mousemove', e => { if (document.pointerLockElement === canvas && !document.getElementById('phone').matches(':hover')) { const d = -e.movementX * 0.0022; yaw += d; turnVel = THREE.MathUtils.lerp(turnVel, d * 36, 0.5); pitch = THREE.MathUtils.clamp(pitch - e.movementY * 0.0018, -0.85, 0.35); } });
+document.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'KeyE' && !e.repeat) interact();
+  if (e.code === 'KeyP' && !e.repeat) togglePhone();
+  if (e.code === 'KeyH' && !e.repeat && inCar) sfx.horn();
+  if (e.code === 'KeyN' && !e.repeat) { night = !night; notify(night ? 'Night mode.' : 'Day mode.'); }
+  if (e.code === 'KeyC' && !e.repeat) { weatherIdx = (weatherIdx + 1) % weathers.length; notify(`Weather: ${weathers[weatherIdx]}`); }
+});
+document.addEventListener('keyup', e => { keys[e.code] = false; });
+
+const mmCanvas = document.getElementById('minimap'), mmCtx = mmCanvas.getContext('2d');
+function drawMinimap() {
+  const w = mmCanvas.width, h = mmCanvas.height, r = w / 2, scale = 0.36; mmCtx.clearRect(0, 0, w, h); mmCtx.save(); mmCtx.beginPath(); mmCtx.arc(r, r, r - 2, 0, Math.PI * 2); mmCtx.clip(); mmCtx.fillStyle = night ? '#0e1924' : '#182832'; mmCtx.fillRect(0, 0, w, h); mmCtx.translate(r, r); mmCtx.rotate(yaw);
+  const toMap = (wx, wz) => ({ x: (wx - player.position.x) * scale, y: (wz - player.position.z) * scale });
+  mmCtx.strokeStyle = '#3b434b'; mmCtx.lineWidth = 4; for (let i = -2; i <= 2; i++) { const p = i * 90, a = toMap(-300, p), b = toMap(300, p), c = toMap(p, -300), d = toMap(p, 300); mmCtx.beginPath(); mmCtx.moveTo(a.x, a.y); mmCtx.lineTo(b.x, b.y); mmCtx.moveTo(c.x, c.y); mmCtx.lineTo(d.x, d.y); mmCtx.stroke(); }
+  mmCtx.fillStyle = 'rgba(180,194,204,0.35)'; for (const b of buildings) { const p = toMap(b.x, b.z); if (Math.hypot(p.x, p.y) <= r + 16) mmCtx.fillRect(p.x - b.w * scale * 0.5, p.y - b.d * scale * 0.5, Math.max(2, b.w * scale), Math.max(2, b.d * scale)); }
+  mmCtx.fillStyle = '#ff6b57'; for (const k of kiosks) { const p = toMap(k.x, k.z); mmCtx.beginPath(); mmCtx.arc(p.x, p.y, 4, 0, Math.PI * 2); mmCtx.fill(); }
+  if (activeGig) { const gp = toMap(gigMarker.position.x, gigMarker.position.z); mmCtx.fillStyle = '#4ee39c'; mmCtx.beginPath(); mmCtx.arc(gp.x, gp.y, 5.5, 0, Math.PI * 2); mmCtx.fill(); }
+  const hp = toMap(mansionPos.x, mansionPos.z); mmCtx.fillStyle = '#e7b85b'; mmCtx.fillRect(hp.x - 6.5, hp.y - 5.5, 13, 11);
+  for (const c of cars) { const p = toMap(c.group.position.x, c.group.position.z); mmCtx.fillStyle = c.owned ? '#4ee39c' : '#4da6ff'; mmCtx.beginPath(); mmCtx.arc(p.x, p.y, 3, 0, Math.PI * 2); mmCtx.fill(); }
+  mmCtx.restore(); mmCtx.save(); mmCtx.translate(r, r); mmCtx.fillStyle = 'rgba(231,184,91,0.28)'; mmCtx.beginPath(); mmCtx.moveTo(0, 0); mmCtx.arc(0, 0, 22, -Math.PI * 0.72, -Math.PI * 0.28); mmCtx.closePath(); mmCtx.fill(); mmCtx.fillStyle = '#ffffff'; mmCtx.beginPath(); mmCtx.arc(0, 0, 4.2, 0, Math.PI * 2); mmCtx.fill(); mmCtx.restore();
+}
+
+const clock = new THREE.Clock(), forward = new THREE.Vector3(), right = new THREE.Vector3(), move = new THREE.Vector3();
+let playerMoving = false;
+
+function updateWorld(dt) {
+  doorAngle = THREE.MathUtils.lerp(doorAngle, doorOpenTarget, Math.min(1, dt * 7)); doorPivot.rotation.y = -doorAngle;
+  mansionRoof.visible = !insideMansion; if (designMode) updateDesignUI();
+  for (const f of placedFurniture) {
+    if (f.extra?.screenMat) f.extra.screenMat.emissive.setHSL((performance.now() * 0.0002) % 1, 0.85, 0.55);
+    if (f.extra?.burners) f.extra.burners.forEach(b => { b.emissiveIntensity = activeFurniture === f ? 1.8 + Math.sin(performance.now() * 0.02) * 0.4 : 0; });
+  }
+  for (const p of fxParticles) { if (p.life <= 0) continue; p.life -= dt; p.mesh.position.addScaledVector(p.vel, dt); p.mesh.material.opacity = Math.max(0, p.life * 0.85); if (p.life <= 0) p.mesh.visible = false; }
+  for (const p of puffs) { if (p.life <= 0) continue; p.life -= dt; p.mesh.position.addScaledVector(p.vel, dt); p.mesh.scale.addScalar(dt * 2.1); p.mesh.material.opacity = Math.max(0, p.life * 1.4); if (p.life <= 0) p.mesh.visible = false; }
+
+  const sleeping = !!(activeFurniture && activeFurniture.id === 'bed' && insideMansion);
+  gameMinutes += dt * (sleeping ? 180 : 2.4);
+  const isNight = night || (gameMinutes % 1440 < 360) || (gameMinutes % 1440 > 1140), wName = weathers[weatherIdx];
+  const targetBg = isNight ? new THREE.Color(0x0f1a33) : (wName === 'Clear' ? new THREE.Color(0x87b9d6) : new THREE.Color(0x5d7280));
+  scene.background.lerp(targetBg, 0.05); scene.fog.color.copy(scene.background);
+  sun.intensity = THREE.MathUtils.lerp(sun.intensity, isNight ? 0.3 : (wName === 'Clear' ? 2.65 : 1.15), 0.05);
+  hemi.intensity = THREE.MathUtils.lerp(hemi.intensity, isNight ? 0.85 : 2.05, 0.05);
+  for (const l of lamps) l.emissiveIntensity = isNight ? 2.2 : 0.12;
+  for (const w of litWindows) w.emissiveIntensity = isNight ? 1.8 : 0.05;
+  for (const c of cars) {
+    c.headMat.emissiveIntensity = isNight ? 2.4 : 0.15;
+    c.tailMat.emissiveIntensity = (isNight || c.speed < 0.2) ? 1.8 : 0.2;
+  }
+
+  // Needs decay / recovery
+  if (sleeping) { energy = Math.min(100, energy + dt * 18); }
+  else {
+    hunger = Math.max(0, hunger - dt * 0.12);
+    hygiene = Math.max(0, hygiene - dt * 0.08);
+    energy = Math.max(0, energy - dt * (playerMoving && (keys.ShiftLeft || mobileSprint) ? 0.55 : 0.08));
+  }
+  if (activeFurniture?.id === 'bath' && bathTimer >= 3.5) hygiene = Math.min(100, hygiene + dt * 16);
+  if (activeFurniture?.id === 'desk') { workTimer += dt; if (workTimer >= 4) { workTimer = 0; cash += 15000; sfx.cash(); notify('Freelance tick: +₦15,000'); } }
+
+  // Danfo Gig beacon, passenger NPCs & progress
+  if (activeGig) {
+    const target = activeGig.stage === 'pickup' ? activeGig.pick : activeGig.drop;
+    const t = performance.now() * 0.004;
+    gigMarker.position.set(target.x, 0.2, target.z);
+    gigBeaconGroup.visible = true;
+    gigBeaconGroup.position.set(target.x, 0, target.z);
+    gigRing.scale.setScalar(1 + Math.sin(t * 1.6) * 0.14);
+    gigBeam.material.opacity = 0.18 + Math.abs(Math.sin(t)) * 0.14;
+    if (gigPassengers.pickup && gigPassengers.pickup.visible) gigPassengers.pickup.position.y = Math.abs(Math.sin(t * 1.8)) * 0.22;
+    if (gigPassengers.drop && gigPassengers.drop.visible) gigPassengers.drop.position.y = Math.abs(Math.sin(t * 1.8)) * 0.22;
+
+    if (inCar && Math.hypot(player.position.x - target.x, player.position.z - target.z) < 8) {
+      if (activeGig.stage === 'pickup') {
+        activeGig.stage = 'drop';
+        if (gigPassengers.pickup) gigPassengers.pickup.visible = false;
+        if (gigPassengers.drop) gigPassengers.drop.visible = true;
+        sfx.cash(); notify(`Passenger picked up! Drive to ${activeGig.drop.name}.`);
+      } else {
+        const bonus = (hunger > 40 && hygiene > 40) ? 1.2 : 1;
+        cash += Math.round(activeGig.payout * bonus); sfx.cash();
+        notify(`Gig complete! Earned ${fmt(activeGig.payout * bonus)}.`);
+        activeGig = null; gigMarker.visible = false; gigBeaconGroup.visible = false; clearGigPassengers();
+      }
+    }
+  }
+
+  const rainActive = wName !== 'Clear'; rainPoints.material.opacity = THREE.MathUtils.lerp(rainPoints.material.opacity, wName === 'Storm' ? 0.72 : (rainActive ? 0.45 : 0), 0.06);
+  if (rainActive) { const pos = rainGeo.attributes.position.array; for (let i = 0; i < rainCount; i++) { pos[i * 3 + 1] -= dt * (wName === 'Storm' ? 36 : 24); if (pos[i * 3 + 1] < 0) { pos[i * 3 + 1] = 42; pos[i * 3] = player.position.x + rand(-70, 70); pos[i * 3 + 2] = player.position.z + rand(-70, 70); } } rainGeo.attributes.position.needsUpdate = true; }
+
+  for (const c of cars) {
+    if (!c.trackMode) continue;
+    const blocked = Math.hypot(c.group.position.x - player.position.x, c.group.position.z - player.position.z) < 9.5;
+    const p = c.group.position, spd = (blocked ? 0 : c.trackMode.speed) * dt;
+    if (p.z <= -220 && p.x < 220) { p.x = Math.min(220, p.x + spd); c.group.rotation.y = Math.PI / 2; }
+    else if (p.x >= 220 && p.z < 220) { p.z = Math.min(220, p.z + spd); c.group.rotation.y = 0; }
+    else if (p.z >= 220 && p.x > -220) { p.x = Math.max(-220, p.x - spd); c.group.rotation.y = -Math.PI / 2; }
+    else { p.z = Math.max(-220, p.z - spd); c.group.rotation.y = Math.PI; }
+  }
+}
+
+function updatePlayer(dt) {
+  const f = THREE.MathUtils.clamp(((keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0)) - joyY, -1, 1);
+  const s = THREE.MathUtils.clamp(((keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0)) + joyX, -1, 1);
+  const running = !!(keys.ShiftLeft || mobileSprint) && energy > 10, now = performance.now() * 0.001;
+  turnVel *= Math.pow(0.86, dt * 60); playerMoving = false;
+
+  if (inCar && currentCar) {
+    const c = currentCar; c.speed += f * dt * 16; c.speed *= Math.pow(0.985, dt * 60); c.speed = THREE.MathUtils.clamp(c.speed, -10, 32);
+    c.angle -= s * dt * (0.95 + Math.abs(c.speed) * 0.035) * Math.sign(c.speed || 1); c.group.rotation.y = c.angle;
+    c.group.position.x += Math.sin(c.angle) * c.speed * dt; c.group.position.z += Math.cos(c.angle) * c.speed * dt;
+    resolveCollisions(c.group.position, 1.9); player.position.copy(c.group.position);
+  } else if (activeBench) {
+    applySeatedPose(player.userData.limbs, activeBench.seatY);
+  } else if (activeFurniture && insideMansion) {
+    const L = player.userData.limbs, id = activeFurniture.id;
+    fxTimer -= dt;
+    if (id === 'bed') { player.userData.bodyRoot.rotation.x = -Math.PI / 2; player.userData.bodyRoot.position.set(0, 0.88, 0.18); if (fxTimer <= 0) { spawnFx(player.position, 'sleep'); fxTimer = 0.42; } }
+    else if (id === 'sofa' || id === 'toilet') { player.userData.bodyRoot.rotation.x = 0; applySeatedPose(L, activeFurniture.seatY); }
+    else if (id === 'bath') {
+      bathTimer += dt; player.userData.bodyRoot.rotation.x = 0; player.position.y = 0.2;
+      const brushing = bathTimer < 3.5; player.userData.toothbrush.visible = brushing;
+      if (brushing) { L.rightArm.upper.rotation.set(-1.35, 0, -0.2); L.rightArm.lower.rotation.set(-1.15 + Math.sin(now * 18) * 0.22, 0, 0); if (fxTimer <= 0) { spawnFx(player.position, 'brush'); fxTimer = 0.16; } }
+      else { L.leftArm.upper.rotation.set(-0.9 + Math.sin(now * 11) * 0.4, 0, 0.25); L.rightArm.upper.rotation.set(-0.9 - Math.sin(now * 11) * 0.4, 0, -0.25); if (fxTimer <= 0) { spawnFx(player.position, 'scrub'); fxTimer = 0.12; spawnFx(player.position, 'shower'); } }
+    } else if (id === 'trampoline') {
+      const bounce = Math.abs(Math.sin(now * 6.5)) * 1.45; player.userData.bodyRoot.rotation.x = 0; player.position.y = 0.2; player.userData.bodyRoot.position.y = bounce;
+      L.leftLeg.upper.rotation.x = -0.5; L.rightLeg.upper.rotation.x = -0.5;
+      if (bounce < 0.12 && fxTimer <= 0) { spawnFx(player.position, 'bounce'); fxTimer = 0.25; }
+    } else {
+      player.userData.bodyRoot.rotation.x = 0; player.position.y = 0.2; L.rightArm.upper.rotation.x = -0.8 + Math.sin(now * 8) * 0.35;
+      if (fxTimer <= 0) { spawnFx(player.position, 'cook'); fxTimer = 0.18; }
+    }
+  } else {
+    player.userData.bodyRoot.rotation.x = 0; player.position.y = 0;
+    const L = player.userData.limbs;
+    forward.set(-Math.sin(yaw), 0, -Math.cos(yaw)); right.set(Math.cos(yaw), 0, -Math.sin(yaw));
+    move.set(0, 0, 0).addScaledVector(forward, f).addScaledVector(right, s);
+    const moving = move.lengthSq() > 0.01; playerMoving = moving;
+    if (moving) { const dir = move.clone().normalize(); player.position.addScaledVector(dir, (running ? 8.0 : 5.6) * dt); if (!activeStore) resolveCollisions(player.position, 0.72); if (running && !insideMansion) { puffTimer -= dt; if (puffTimer <= 0) { spawnPuff(player.position, dir); puffTimer = 0.085; } } }
+    const targetYaw = moving ? Math.atan2(-move.x, -move.z) : yaw;
+    bodyYaw += Math.atan2(Math.sin(targetYaw - bodyYaw), Math.cos(targetYaw - bodyYaw)) * Math.min(1, dt * 12); player.rotation.y = bodyYaw;
+    const strafeFactor = moving ? Math.sin(yaw - bodyYaw) : 0, phase = now * (running ? 14.5 : 9.5), swing = moving ? Math.sin(phase) * (running ? 1.02 : 0.64) : 0;
+    player.userData.bodyRoot.position.set(0, THREE.MathUtils.lerp(player.userData.bodyRoot.position.y, moving ? Math.abs(Math.cos(phase)) * (running ? 0.12 : 0.07) : 0, dt * 12), 0);
+    player.userData.torsoGroup.rotation.x = THREE.MathUtils.lerp(player.userData.torsoGroup.rotation.x, moving && running ? 0.18 : 0, dt * 10);
+    player.userData.torsoGroup.rotation.z = THREE.MathUtils.clamp(-strafeFactor * 0.22 - turnVel * 0.03, -0.32, 0.32); player.userData.torsoGroup.rotation.y = strafeFactor * 0.25;
+    L.leftLeg.upper.rotation.x = swing; L.rightLeg.upper.rotation.x = -swing; L.leftLeg.upper.rotation.z = strafeFactor * 0.24; L.rightLeg.upper.rotation.z = -strafeFactor * 0.24;
+    L.leftLeg.lower.rotation.x = moving ? Math.max(0, -swing) * (running ? 0.8 : 0.62) : 0; L.rightLeg.lower.rotation.x = moving ? Math.max(0, swing) * (running ? 0.8 : 0.62) : 0;
+    L.leftArm.upper.rotation.x = -swing * (running ? 1.0 : 0.78); L.rightArm.upper.rotation.x = swing * (running ? 1.0 : 0.78);
+    L.leftArm.lower.rotation.set(0, 0, 0); L.rightArm.lower.rotation.set(0, 0, 0);
+    L.leftArm.upper.rotation.z = 0.12 + Math.max(0, strafeFactor) * 0.22; L.rightArm.upper.rotation.z = -0.12 - Math.max(0, -strafeFactor) * 0.22;
+  }
+  insideMansion = !inCar && !activeStore && isInsideMansionBounds(player.position.x, player.position.z);
+  if (!insideMansion && (designMode || activeFurniture)) { if (designMode) toggleDesign(false); stopSeatedOrFurniture(); }
+  for (const n of npcs) { n.phase += dt * n.speed; n.mesh.position.x = n.origin.x + Math.sin(n.phase * 0.42) * n.radius; n.mesh.position.z = n.origin.z + Math.cos(n.phase * 0.42) * n.radius; n.mesh.rotation.y = Math.atan2(Math.cos(n.phase * 0.42), -Math.sin(n.phase * 0.42)); const sw = Math.sin(n.phase * 3) * 0.45, L = n.mesh.userData.limbs; L.leftLeg.upper.rotation.x = sw; L.rightLeg.upper.rotation.x = -sw; L.leftArm.upper.rotation.x = -sw * 0.7; L.rightArm.upper.rotation.x = sw * 0.7; }
+  player.position.x = THREE.MathUtils.clamp(player.position.x, -310, 310); player.position.z = THREE.MathUtils.clamp(player.position.z, -310, 310);
+}
+
+function updateCamera() {
+  const sprinting = !inCar && !activeFurniture && !activeBench && (keys.ShiftLeft || mobileSprint) && playerMoving;
+  camera.fov = THREE.MathUtils.lerp(camera.fov, sprinting ? 75 : 70, 0.12); camera.updateProjectionMatrix();
+  const target = (inCar && currentCar ? currentCar.group.position : player.position).clone().add(new THREE.Vector3(0, 1.4, 0));
+  const dist = designMode ? 7.8 : (insideMansion ? 4.8 : (inCar ? 10 : 7));
+  const offset = new THREE.Vector3(Math.sin(yaw) * dist, (designMode ? 4.2 : 2.5) - pitch * 2.4, Math.cos(yaw) * dist);
+  const desired = target.clone().add(offset);
+  if (insideMansion) {
+    desired.x = THREE.MathUtils.clamp(desired.x, MANSION_BOUNDS.minX + 0.6, MANSION_BOUNDS.maxX - 0.6);
+    desired.z = THREE.MathUtils.clamp(desired.z, MANSION_BOUNDS.minZ + 0.6, MANSION_BOUNDS.maxZ + 3.2);
+    desired.y = Math.min(desired.y, 5.2);
+  }
+  camera.position.lerp(desired, 0.14); camera.lookAt(target);
+}
+
+function updateUI() {
+  const hours = Math.floor(gameMinutes / 60) % 24, mins = Math.floor(gameMinutes % 60);
+  document.getElementById('clock').textContent = String(hours).padStart(2, '0') + ':' + String(mins).padStart(2, '0');
+  document.getElementById('cash').textContent = fmt(cash); document.getElementById('bank').textContent = fmt(bank);
+  document.getElementById('weather').textContent = weathers[weatherIdx];
+  document.getElementById('barEnergy').style.width = `${energy}%`;
+  document.getElementById('barHunger').style.width = `${hunger}%`;
+  document.getElementById('barHygiene').style.width = `${hygiene}%`;
+  const gigHud = document.getElementById('gigHud');
+  if (activeGig) { gigHud.style.display = 'block'; gigHud.textContent = activeGig.stage === 'pickup' ? `Gig: Pick up @ ${activeGig.pick.name}` : `Gig: Drop @ ${activeGig.drop.name}`; }
+  else gigHud.style.display = 'none';
+
+  const bathLabel = bathTimer < 3.5 ? 'Brushing Teeth (Towel)' : 'Scrubbing Body (Towel)';
+  document.getElementById('mode').textContent = activeBench ? 'Sitting (Bench)' : (activeFurniture ? (activeFurniture.id === 'bath' ? bathLabel : (activeFurniture.id === 'bed' ? 'Sleeping (Fast Time)' : activeFurniture.action)) : (inCar ? 'Driving' : (activeStore ? 'In Store' : (insideMansion ? 'In Mansion' : 'On foot'))));
+  document.getElementById('district').textContent = designMode ? 'Interior Designer' : (activeStore ? activeStore.label : (insideMansion ? 'Setemi\'s Mansion' : districtForXZ(player.position.x, player.position.z)));
+  const near = nearestInteractable(); syncMobileControls(near, playerMoving);
+  if (activeBench) { prompt.style.display = 'block'; prompt.textContent = 'Sitting on bench — Press E to stand'; }
+  else if (activeFurniture) { prompt.style.display = 'block'; prompt.textContent = `${activeFurniture.id === 'bath' ? bathLabel : activeFurniture.action} (${activeFurniture.name}) — Press E to stop`; }
+  else if (activeStore) { prompt.style.display = 'block'; prompt.textContent = `Inside ${activeStore.label} — Press E to buy & exit`; }
+  else if (inCar) { prompt.style.display = 'block'; prompt.textContent = 'Press E to exit • H to honk'; }
+  else if (near) { prompt.style.display = 'block'; prompt.textContent = near.type === 'furniture' ? `Press E to ${near.data.action} (${near.data.name})` : near.type === 'bench' ? 'Press E to sit on bench' : near.type === 'mansion' ? (doorOpen ? 'Press E to close door' : 'Press E to open door & walk inside') : near.type === 'car' ? (near.data.owned ? `Press E to drive ${near.data.label}` : `${near.data.label} (Locked)`) : `Press E to enter ${near.data.label}`; }
+  else prompt.style.display = 'none';
+}
+
+function animate() { requestAnimationFrame(animate); const dt = Math.min(clock.getDelta(), 0.05); updateWorld(dt); updatePlayer(dt); updateCamera(); updateUI(); drawMinimap(); renderer.render(scene, camera); }
+animate();
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+</script>
+</body>
+</html>
